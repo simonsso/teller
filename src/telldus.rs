@@ -1,6 +1,14 @@
 use serde::Deserialize;
 use serde_keyvalue_prim as serde_keyvalue;
 
+pub fn parse_line(line: &str) -> Option<Telldus> {
+    // Lines start with +W
+    if let Some(stripped) = line.strip_prefix("+W") {
+        parse_me(stripped)
+    } else {
+        None
+    }
+}
 #[derive(Debug, PartialEq, Deserialize)]
 enum Model {
     #[serde(rename = "codeswitch")]
@@ -25,8 +33,7 @@ struct TelldusCommand {
 }
 
 #[derive(Debug, PartialEq)]
-
-enum Telldus {
+pub enum Telldus {
     Nexa(u16),
     Oregon(OregonReading),
     None,
@@ -37,7 +44,7 @@ impl From<TelldusCommand> for Telldus {
         match value {
             TelldusCommand {
                 data,
-                model:_model,
+                model: _model,
                 protocol: Protocol::ArcTech,
             } => Telldus::Nexa(data as u16),
             TelldusCommand {
@@ -97,7 +104,6 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     let channel = (b[3] >> 4) & 0x03;
     let battery_low = (b[3] & 0x04) != 0;
 
-
     OregonReading {
         sensor_id,
         channel,
@@ -107,14 +113,13 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     }
 }
 
-// Prison escape.
 fn parse_me(data: &str) -> Option<Telldus> {
     let work: Result<TelldusCommand, serde_keyvalue::ParseError> =
         serde_keyvalue::from_key_values(data);
-    // println!("Decoding {work:?}");
-    // if let Ok(w) = &work {
-    //    println!("Parsed as {:x}",w.data);
-    // }
+    println!("Decoding {work:?}");
+    if let Ok(w) = &work {
+        println!("Parsed as {:x}", w.data);
+    }
     work.ok().map(|x| x.into())
 }
 
@@ -383,7 +388,7 @@ fn test_oregon_line() {
             humidity: 35
         }))
     );
-    let data = "class:sensor;protocol:oregon;model:0x1A2D;data:404988238044462E";
+    let data = "class:sensor;protocol:oregon;model:0x1A2D;data:404988238044462E;";
     let x = parse_me(data);
     assert_eq!(
         x,
