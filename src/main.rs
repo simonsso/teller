@@ -4,10 +4,13 @@ fn main() {
 
 use serde::Deserialize;
 use serde_keyvalue::from_key_values;
+use serde_keyvalue_prim as serde_keyvalue;
 
 #[derive(Debug, PartialEq, Deserialize)]
 enum Model {
     codeswitch,
+    #[serde(rename = "0x1A2D")]
+    oregon_1A2D,
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -28,6 +31,7 @@ struct TelldusCommand {
 enum Telldus {
     Nexa(u16),
     Oregon(OregonReading),
+    None
 }
 
 impl From<TelldusCommand> for Telldus {
@@ -40,9 +44,10 @@ impl From<TelldusCommand> for Telldus {
             } => Telldus::Nexa(data as u16),
             TelldusCommand {
                 data,
-                model,
+                model: Model::oregon_1A2D,
                 protocol: Protcol::oregon,
             } => Telldus::Oregon(decode_oregon(data)),
+            _ => Telldus::None,
         }
     }
 }
@@ -57,32 +62,64 @@ pub struct OregonReading {
 }
 
 fn decode_oregon(data_hex: u64) -> OregonReading {
-    let b: [u8; 8] = data_hex.to_le_bytes();
+    // Follow ProtocolOregon::decode1A2D logic but operate on bytes directly
+    let b: [u8; 8] = data_hex.to_be_bytes();
 
-    let sensor_id = u16::from_le_bytes([b[1], b[2]]);
+    assert!(b[0] == 0x40); // Oregon sensor data prefix
 
-    let channel = (b[3] >> 4) & 0x03;
-    let battery_low = (b[3] & 0x04) != 0;
+    // According to the C++ algorithm: the last byte is checksum2 (unused),
+    // the previous byte is checksum1. We compute a checksum by summing
+    // nibbles from the intermediate bytes in the same order.
+    let checksum1 = b[6];
+    let mut checksum: u8 = 0;
 
-    // Temperature (BCD)
-    let temp_lsb = b[4];
-    let temp_msb = b[5];
+    // byte 5 -> hum1 (low nibble), add both nibbles
+    let b5 = b[5];
+    checksum = checksum.wrapping_add(((b5 >> 4) & 0xF) + (b5 & 0xF));
+    let hum1 = b5 & 0xF;
 
-    let temp = ((temp_lsb & 0x0F) as f32)
-        + ((temp_lsb >> 4) as f32 * 10.0)
-        + ((temp_msb & 0x0F) as f32 * 100.0);
+    // byte 4 -> neg flag is bit 3, hum2 is high nibble
+    let b4 = b[4];
+    checksum = checksum.wrapping_add(((b4 >> 4) & 0xF) + (b4 & 0xF));
+    let neg = (b4 & (1 << 3)) != 0;
+    let hum2 = (b4 >> 4) & 0xF;
 
-    let temperature_c = if (temp_msb & 0x08) != 0 {
-        -temp / 10.0
-    } else {
-        temp / 10.0
-    };
+    // byte 3 -> temp2 (low nibble), temp1 (high nibble)
+    let b3 = b[3];
+    checksum = checksum.wrapping_add(((b3 >> 4) & 0xF) + (b3 & 0xF));
+    let temp2 = b3 & 0xF;
+    let temp1 = (b3 >> 4) & 0xF;
 
-    // Humidity (if present)
-    let humidity = ((b[6] >> 4) * 10 + (b[6] & 0x0F)) as u8;
+    // byte 2 -> temp3 is high nibble
+    let b2 = b[2];
+    checksum = checksum.wrapping_add(((b2 >> 4) & 0xF) + (b2 & 0xF));
+    let temp3 = (b2 >> 4) & 0xF;
+
+    // byte 1 -> address (sensor id low byte)
+    let b1 = b[1];
+    checksum = checksum.wrapping_add(((b1 >> 4) & 0xF) + (b1 & 0xF));
+    let address = b1;
+
+    // byte 0 -> add its nibbles too (channel / family)
+    let b0 = b[0];
+    checksum = checksum.wrapping_add(((b0 >> 4) & 0xF) + (b0 & 0xF));
+
+    // Add constant used in C++ checksum adjustments
+    checksum = checksum.wrapping_add(0x1 + 0xA + 0x2 + 0xD - 0xA);
+
+    assert!(checksum == checksum1);
+
+    // Build fields similar to the C++ output
+    let temperature = ((temp1 as i32 * 100) + (temp2 as i32 * 10) + (temp3 as i32)) as f32 / 10.0;
+    let temperature_c = if neg { -temperature } else { temperature };
+    let humidity = (hum1 as u8) * 10 + (hum2 as u8);
+
+    // Map channel and battery similar to previous logic where possible
+    let channel = (b3 >> 4) & 0x03;
+    let battery_low = (b3 & 0x04) != 0;
 
     OregonReading {
-        sensor_id,
+        sensor_id: address as u16,
         channel,
         battery_low,
         temperature_c,
@@ -93,7 +130,10 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
 fn parse_me(data: &str) -> Option<Telldus> {
     let work: Result<TelldusCommand, serde_keyvalue::ParseError> =
         serde_keyvalue::from_key_values(data);
-    println!("Denig{work:?}");
+    // println!("Decoding {work:?}");
+    // if let Ok(w) = &work {
+    //    println!("Parsed as {:x}",w.data);
+    // }
     work.ok().map(|x| x.into())
 }
 
@@ -345,4 +385,33 @@ fn test_nexa_line() {
 
     let x = parse_me(&data);
     assert_eq!(x, Some(Telldus::Nexa(0xE10)));
+}
+
+#[test]
+fn test_oregon_line() {
+    let data = "class:sensor;protocol:oregon;model:0x1A2D;data:40F9621750834CB4";
+
+    let x = parse_me(&data);
+    assert_eq!(
+        x,
+        Some(Telldus::Oregon(OregonReading {
+            sensor_id: 249,
+            channel: 1,
+            battery_low: true,
+            temperature_c: 17.6,
+            humidity: 35
+        }))
+    );
+    let data = "class:sensor;protocol:oregon;model:0x1A2D;data:404988238044462E";
+    let x = parse_me(&data);
+    assert_eq!(
+        x,
+        Some(Telldus::Oregon(OregonReading {
+            sensor_id: 73,
+            channel: 2,
+            battery_low: false,
+            temperature_c: 23.8,
+            humidity: 48
+        }))
+    );
 }
