@@ -1,0 +1,10 @@
+# Load ftdi_sio and register the Telldus Duo USB ID
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1781", ATTR{idProduct}=="0c31", \
+  RUN+="/sbin/modprobe ftdi_sio", \
+  RUN+="/bin/sh -c 'echo 1781 0c31 > /sys/bus/usb-serial/drivers/ftdi_sio/new_id'"
+
+# Create a stable symlink for the resulting ttyUSB device
+ACTION=="add", SUBSYSTEM=="tty", KERNEL=="ttyUSB*", \
+  ATTRS{idVendor}=="1781", ATTRS{idProduct}=="0c31", \
+  SYMLINK+="tellstickDuo"
+
