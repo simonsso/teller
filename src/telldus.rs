@@ -57,7 +57,7 @@ impl From<TelldusCommand> for Telldus {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq,Default)]
 pub struct OregonReading {
     pub sensor_id: u8,
     pub channel: u8,
@@ -77,8 +77,8 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     let b: [u8; 8] = data_hex.to_be_bytes();
 
     // TODO: consider Result return type
-    assert!(b[0] == 0x40); // Oregon sensor data prefix
-    assert_eq!(checksum, b[6]);
+    if(b[0] != 0x40) {return Default::default();}; // Oregon sensor data prefix
+    if(checksum != b[6]){return Default::default() ;};
 
     // Humidity nibbles // SIC! why is this split over two bytes?
     let hum_upper = b[5] & 0xF;
@@ -116,10 +116,10 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
 pub fn parse_me(data: &str) -> Option<Telldus> {
     let work: Result<TelldusCommand, serde_keyvalue::ParseError> =
         serde_keyvalue::from_key_values(data);
-    println!("Decoding {work:?}");
-    if let Ok(w) = &work {
-        println!("Parsed as {:x}", w.data);
-    }
+    // println!("Decoding {work:?}");
+    // if let Ok(w) = &work {
+    //     println!("Parsed as {:x}", w.data);
+    // }
     work.ok().map(|x| x.into())
 }
 
