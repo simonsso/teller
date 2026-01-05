@@ -5,6 +5,8 @@ use std::io::{self, BufRead};
 use std::path::Path;
 use std::io::Read;
 use std::time::Duration;
+use std::io::BufReader;
+use serialport::SerialPort;
 
 fn main() -> Result<(), Box<dyn std::error::Error>>{
     // File hosts must exist in current path before this produces output
@@ -12,15 +14,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>>{
     .open()
     .expect("Failed to open port");
 
-    let mut serial_buf: Vec<u8> = vec![0; 4096];
+    let mut reader = BufReader::new(port);
 
-    // port.read
-    while port.read(serial_buf.as_mut_slice())? > 0 {
-        let s = String::from_utf8_lossy(&serial_buf);
-        println!("Received: {}", s);
-        for line in s.lines() {
-            println!("{line:?} {:?}", telldus::parse_line(line));
+    loop {
+        let mut buffer = Vec::new();
+        reader.read_until(b'\n', &mut buffer)?;
+        let len = buffer.len();
+        if len >= 4 { 
+            let line = String::from_utf8_lossy(&buffer[2..len-2]);
+            println!("{line:?} {:?}", telldus::parse_me(&line));
         }
-    };
-    Ok(())
+    }
 }

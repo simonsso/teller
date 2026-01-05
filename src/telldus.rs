@@ -113,7 +113,7 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     }
 }
 
-fn parse_me(data: &str) -> Option<Telldus> {
+pub fn parse_me(data: &str) -> Option<Telldus> {
     let work: Result<TelldusCommand, serde_keyvalue::ParseError> =
         serde_keyvalue::from_key_values(data);
     println!("Decoding {work:?}");
