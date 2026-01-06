@@ -9,8 +9,7 @@ use std::io::BufReader;
 use serialport::SerialPort;
 
 fn main() -> Result<(), Box<dyn std::error::Error>>{
-    // File hosts must exist in current path before this produces output
-    let mut port = serialport::new("/dev/tellstickDuo", 9600).timeout(Duration::from_secs_f32(3600.0))
+    let port = serialport::new("/dev/tellstickDuo", 9600).timeout(Duration::from_secs_f32(3600.0))
     .open()
     .expect("Failed to open port");
 

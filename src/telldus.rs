@@ -51,7 +51,13 @@ impl From<TelldusCommand> for Telldus {
                 data,
                 model: Model::Oregon1a2d,
                 protocol: Protocol::Oregon,
-            } => Telldus::Oregon(decode_oregon(data)),
+            } => {
+                if let Some(inner) = decode_oregon(data) {
+                    Telldus::Oregon(inner)
+                } else {
+                    Telldus::None
+                }
+            }
             _ => Telldus::None,
         }
     }
@@ -66,7 +72,7 @@ pub struct OregonReading {
     pub humidity: u8,
 }
 
-fn decode_oregon(data_hex: u64) -> OregonReading {
+fn decode_oregon(data_hex: u64) -> Option<OregonReading> {
     // calculate the sum of nibbles for byte 0-5
     let checksum = ((data_hex & 0xF0F0_F0F0_F0F0_0000) >> 4) + (data_hex & 0x0F0F_0F0F_0F0F_0000);
     let checksum = ((checksum & 0x1F00_1F00_1F00_0000) >> 8) + (checksum & 0x001F_001F_001F_0000);
@@ -77,8 +83,8 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     let b: [u8; 8] = data_hex.to_be_bytes();
 
     // TODO: consider Result return type
-    if(b[0] != 0x40) {return Default::default();}; // Oregon sensor data prefix
-    if(checksum != b[6]){return Default::default() ;};
+    if(b[0] != 0x40) {return None}; // Oregon sensor data prefix
+    if(checksum != b[6]){return None;};
 
     // Humidity nibbles // SIC! why is this split over two bytes?
     let hum_upper = b[5] & 0xF;
@@ -104,13 +110,13 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     let channel = (b[3] >> 4) & 0x03;
     let battery_low = (b[3] & 0x04) != 0;
 
-    OregonReading {
+    Some(OregonReading {
         sensor_id,
         channel,
         battery_low,
         temperature_c,
         humidity,
-    }
+    })
 }
 
 pub fn parse_me(data: &str) -> Option<Telldus> {
