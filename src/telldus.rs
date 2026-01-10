@@ -1,14 +1,6 @@
 use serde::Deserialize;
 use serde_keyvalue_prim as serde_keyvalue;
 
-pub fn parse_line(line: &str) -> Option<Telldus> {
-    // Lines start with +W
-    if let Some(stripped) = line.strip_prefix("+W") {
-        parse_me(stripped)
-    } else {
-        None
-    }
-}
 #[derive(Debug, PartialEq, Deserialize)]
 enum Model {
     #[serde(rename = "codeswitch")]
@@ -63,7 +55,7 @@ impl From<TelldusCommand> for Telldus {
     }
 }
 
-#[derive(Debug, PartialEq,Default)]
+#[derive(Debug, PartialEq, Default)]
 pub struct OregonReading {
     pub sensor_id: u8,
     pub channel: u8,
@@ -83,8 +75,12 @@ fn decode_oregon(data_hex: u64) -> Option<OregonReading> {
     let b: [u8; 8] = data_hex.to_be_bytes();
 
     // TODO: consider Result return type
-    if(b[0] != 0x40) {return None}; // Oregon sensor data prefix
-    if(checksum != b[6]){return None;};
+    if b[0] != 0x40 {
+        return None;
+    }; // Oregon sensor data prefix
+    if checksum != b[6] {
+        return None;
+    };
 
     // Humidity nibbles // SIC! why is this split over two bytes?
     let hum_upper = b[5] & 0xF;
