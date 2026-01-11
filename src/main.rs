@@ -13,44 +13,7 @@ use tokio_serial::SerialPort;
 
 mod commands;
 
-mod nexa{
-pub fn arc(index:u8,turn_on:bool) -> String{
-
- fn code_tuple(mut code: u8) -> String {
-        let mut s = String::new();
-        for _ in 0..4 {
-            if (code & 1) == 1 {
-                s.push_str("$kk$");
-            } else {
-                s.push_str("$k$k");
-            }
-            code >>= 1;
-        }
-        s
-    }
-
-    let mut out = String::new();
-    
-    
-    let int_house= (index & 0xF0) >> 4;
-    let index = index & 0xF;
-
-    out.push('S');
-    out.push_str(&code_tuple(int_house));
-    out.push_str(&code_tuple(index));
-//                       $k$k $kk$ $k k$$k $k$k
-    // out.push_str("$k$k$k$k$k$k");
-    if turn_on {
-        out.push_str("$k$k$kk$$kk$$kk$$k$k}+");
-    }else{
-        out.push_str("$k$k$kk$$kk$$k$k$k$k}+");
-    }
-    println!("{out} {}", out.len());
-    out.push_str("\r\n");
-    out
-}
-
-}
+mod nexa;
 
 
 
@@ -76,28 +39,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let task_t_writer = task::spawn(async move {
         let mut i: u8 = 0;
-        let _ = writer.write_all(b"S$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$kk$$kk$$kk$$+}"); //GOOD
-                    tokio::time::sleep(Duration::from_millis(1000)).await;
-
         let _ = writer.write_all(b"V");
-        let _ = writer.write_all(b"S$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$kk$$kk$$kk$$+}"); //GOOD
-                    tokio::time::sleep(Duration::from_millis(1000)).await;
-
-
+       
         loop{
         //     for j in 0..=3{
         {
-            // i = i.wrapping_add(1);
-            // {
-            //     let i = i & 0x33;
+            i = i.wrapping_add(1);
+            {
+                let i = i & 0x33;
                 
-            //     let _ = writer.write_all(&nexa::arc(i,true).as_bytes());
+                let _ = writer.write_all(&nexa::arc(i,true).as_bytes());         
+                tokio::time::sleep(Duration::from_millis(260)).await;
+                let _ = writer.write_all(&nexa::arc(i,false).as_bytes());
                 
-            //     tokio::time::sleep(Duration::from_millis(260)).await;
-                
-            //     let _ = writer.write_all(&nexa::arc(i.wrapping_add(10),false).as_bytes());
-                
-            // }
+            }
             tokio::time::sleep(Duration::from_millis(240)).await;
 // let encoded: Vec<u8> = vec![
 //     0x54, // 'T'
