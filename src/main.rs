@@ -19,7 +19,7 @@ pub fn arc(index:u8,turn_on:bool) -> String{
  fn code_tuple(mut code: u8) -> String {
         let mut s = String::new();
         for _ in 0..4 {
-            if (code & 1) != 0 {
+            if (code & 1) == 1 {
                 s.push_str("$kk$");
             } else {
                 s.push_str("$k$k");
@@ -38,104 +38,17 @@ pub fn arc(index:u8,turn_on:bool) -> String{
     out.push('S');
     out.push_str(&code_tuple(int_house));
     out.push_str(&code_tuple(index));
-
+//                       $k$k $kk$ $k k$$k $k$k
+    // out.push_str("$k$k$k$k$k$k");
     if turn_on {
-        out.push_str("$k$k$kk$$kk$$kk$$k+");
+        out.push_str("$k$k$kk$$kk$$kk$$k$k}+");
     }else{
-        out.push_str("$k$k$kk$$kk$$k$k$k+");
+        out.push_str("$k$k$kk$$kk$$k$k$k$k}+");
     }
-    println!("{out}");
+    println!("{out} {}", out.len());
+    out.push_str("\r\n");
     out
 }
-use std::collections::BTreeMap;
-
-pub fn create_t_packet(msg: &[u8]) -> Vec<u8> {
-    let mut times: BTreeMap<u8, u8> = BTreeMap::new();
-    let mut data: Vec<u8> = Vec::new();
-    let mut index: u8 = 0;
-
-    for &ch in msg {
-        if !times.contains_key(&ch) {
-            times.insert(ch, index);
-            index += 1;
-            if times.len() > 4 {
-                return Vec::new(); // same as ""
-            }
-        }
-        data.push(times[&ch]);
-    }
-
-    // Reorder times
-    let mut t0: u8 = 1;
-    let mut t1: u8 = 1;
-    let mut t2: u8 = 1;
-    let mut t3: u8 = 1;
-
-    for (&key, &value) in times.iter() {
-        match value {
-            0 => t0 = key,
-            1 => t1 = key,
-            2 => t2 = key,
-            3 => t3 = key,
-            _ => {}
-        }
-    }
-
-    convert_s_to_t(t0, t1, t2, t3, &data)
-}
-
-fn convert_s_to_t(
-    t0: u8,
-    t1: u8,
-    t2: u8,
-    t3: u8,
-    data: &[u8],
-) -> Vec<u8> {
-    let mut ret: Vec<u8> = Vec::new();
-
-    // Header
-    ret.push(b'T');
-    ret.push(t0);
-    ret.push(t1);
-    ret.push(t2);
-    ret.push(t3);
-
-    if data.len() > 255 {
-        return Vec::new(); // same as ""
-    }
-
-    ret.push(data.len() as u8);
-
-    let mut data_byte: u8 = 0;
-
-    for (i, &val) in data.iter().enumerate() {
-        data_byte <<= 2;
-        match val {
-            1 => data_byte |= 1,
-            2 => data_byte |= 2,
-            3 => data_byte |= 3,
-            _ => {} // 0 → no-op
-        }
-
-        if (i + 1) % 4 == 0 {
-            ret.push(data_byte);
-            data_byte = 0;
-        }
-    }
-
-    // Handle remainder
-    let rem = data.len() % 4;
-    if rem != 0 {
-        data_byte <<= rem * 2;
-        ret.push(data_byte);
-    }
-
-    // Terminator
-    ret.push(b'+');
-
-    ret
-}
-
 
 }
 
@@ -163,14 +76,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let task_t_writer = task::spawn(async move {
         let mut i: u8 = 0;
+        let _ = writer.write_all(b"S$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$kk$$kk$$kk$$+}"); //GOOD
+                    tokio::time::sleep(Duration::from_millis(1000)).await;
+
+        let _ = writer.write_all(b"V");
+        let _ = writer.write_all(b"S$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$kk$$kk$$kk$$+}"); //GOOD
+                    tokio::time::sleep(Duration::from_millis(1000)).await;
+
+
         loop{
         //     for j in 0..=3{
         {
-            i = i.wrapping_add(1);
-            let _ = writer.write_all(&nexa::create_t_packet(nexa::arc(i,true).as_bytes()));
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            let _ = writer.write_all(&nexa::create_t_packet(nexa::arc(i.wrapping_add(10),false).as_bytes()));
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            // i = i.wrapping_add(1);
+            // {
+            //     let i = i & 0x33;
+                
+            //     let _ = writer.write_all(&nexa::arc(i,true).as_bytes());
+                
+            //     tokio::time::sleep(Duration::from_millis(260)).await;
+                
+            //     let _ = writer.write_all(&nexa::arc(i.wrapping_add(10),false).as_bytes());
+                
+            // }
+            tokio::time::sleep(Duration::from_millis(240)).await;
 // let encoded: Vec<u8> = vec![
 //     0x54, // 'T'
 //     0x53, // 'S' (t0)
@@ -215,7 +143,8 @@ async fn from_telldus(mut reader: BufReader<Box<dyn SerialPort>>) -> Result<(), 
         let len = buffer.len();
         if len >= 4 {
             let line = String::from_utf8_lossy(&buffer[2..len - 2]);
-            println!("{line:?} {:?}", telldus::parse_me(&line));
+            let full = String::from_utf8_lossy(&buffer[0..len - 2]);
+            println!("{full:?} {:?}", telldus::parse_me(&line));
         }
     }
 }
