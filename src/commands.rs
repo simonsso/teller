@@ -5,5 +5,6 @@ pub struct Config {
     /// Verbose log level Info -> Debug
     #[clap(short = 'v', long, value_parser)]
     pub verbose: bool,
-
+    #[clap(long)]
+    pub dump: bool,
 }

@@ -1,13 +1,8 @@
 mod telldus;
 
-use std::fs::File;
-use std::io::BufReader;
-use std::io::Read;
-use std::io::{self, BufRead};
-use std::path::Path;
-use std::time::Duration;
 use clap::Parser;
-use tokio::io::join;
+use std::io::{BufRead, BufReader};
+use std::time::Duration;
 use tokio::task;
 use tokio_serial::SerialPort;
 
@@ -15,12 +10,14 @@ mod commands;
 
 mod nexa;
 
-
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-
     let config = commands::Config::parse();
+
+    if config.dump {
+        nexa::dump_tests();
+    }
+
     let port = tokio_serial::new("/dev/tellstickDuo", 9600)
         .timeout(Duration::from_secs_f32(3600.0))
         .open()
@@ -28,7 +25,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut writer = port.try_clone()?;
     let reader: BufReader<Box<dyn SerialPort>> = BufReader::new(port);
-
 
     let task_t_reader = task::spawn(async move {
         let ans = from_telldus(reader).await;
@@ -38,60 +34,59 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let task_t_writer = task::spawn(async move {
-        let mut i: u8 = 0;
-        let _ = writer.write_all(b"V");
-       
-        loop{
-        //     for j in 0..=3{
-        {
-            i = i.wrapping_add(1);
+        let mut i: u8 = 255;
+        // let _ = writer.write_all(b"V");
+
+        loop {
+            //     for j in 0..=3{
             {
-                let i = i & 0x33;
-                
-                let _ = writer.write_all(&nexa::arc(i,true).as_bytes());         
-                tokio::time::sleep(Duration::from_millis(260)).await;
-                let _ = writer.write_all(&nexa::arc(i,false).as_bytes());
-                
+                i = i.wrapping_add(1);
+                {
+                    let i = i & 0x33;
+
+                    let _ = writer.write_all(nexa::arc(i, false).as_bytes());
+                    tokio::time::sleep(Duration::from_millis(1260)).await;
+                    let _ = writer.write_all(nexa::arc(i, true).as_bytes());
+                }
+                tokio::time::sleep(Duration::from_millis(240)).await;
+                // let encoded: Vec<u8> = vec![
+                //     0x54, // 'T'
+                //     0x53, // 'S' (t0)
+                //     0x24, // '$' (t1)
+                //     0x6B, // 'k' (t2)
+                //     0x2B, // '+' (t3)
+                //     0x36, // length = 54
+
+                //     0x19, // [S $ k $]
+                //     0x99, // [k $ k $]
+                //     0x99,
+                //     0x99,
+                //     0x99,
+                //     0x99,
+                //     0x99,
+                //     0x99,
+                //     0x99, // nine total 0x99 bytes
+
+                //     0xA5, // [k k $ $]
+                //     0xA5,
+                //     0xA5, // three total 0xA5 bytes
+
+                //     0xB0, // remaining [k +] padded
+                //     0x2B, // '+'
+                // ];
+
+                //             let _ = writer.write_all(&encoded);
             }
-            tokio::time::sleep(Duration::from_millis(240)).await;
-// let encoded: Vec<u8> = vec![
-//     0x54, // 'T'
-//     0x53, // 'S' (t0)
-//     0x24, // '$' (t1)
-//     0x6B, // 'k' (t2)
-//     0x2B, // '+' (t3)
-//     0x36, // length = 54
-
-//     0x19, // [S $ k $]
-//     0x99, // [k $ k $]
-//     0x99,
-//     0x99,
-//     0x99,
-//     0x99,
-//     0x99,
-//     0x99,
-//     0x99, // nine total 0x99 bytes
-
-//     0xA5, // [k k $ $]
-//     0xA5,
-//     0xA5, // three total 0xA5 bytes
-
-//     0xB0, // remaining [k +] padded
-//     0x2B, // '+'
-// ];
-
-//             let _ = writer.write_all(&encoded);
-
-        }}
+        }
     });
     task_t_reader.await?;
     task_t_writer.await?;
     Ok(())
 }
 // #[tokio::task]
-async fn from_telldus(mut reader: BufReader<Box<dyn SerialPort>>) -> Result<(), Box<dyn std::error::Error>> {
-
-
+async fn from_telldus(
+    mut reader: BufReader<Box<dyn SerialPort>>,
+) -> Result<(), Box<dyn std::error::Error>> {
     loop {
         let mut buffer = Vec::new();
         reader.read_until(b'\n', &mut buffer)?;
