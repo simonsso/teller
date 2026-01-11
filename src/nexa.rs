@@ -1,34 +1,35 @@
+use std::rc::Rc;
+
 pub fn arc(index: u8, turn_on: bool) -> String {
-    fn code_tuple(mut code: u8) -> String {
-        let mut s = String::new();
+    fn code_tuple(mut code: u8) -> Rc<[u8]> {
+        let mut s: Vec<u8> = Vec::new();
         for _ in 0..4 {
             if (code & 1) == 1 {
-                s.push_str("$kk$");
+                s.extend_from_slice("$kk$".as_bytes());
             } else {
-                s.push_str("$k$k");
+                s.extend_from_slice("$k$k".as_bytes());
             }
             code >>= 1;
         }
-        s
+        s.into()
     }
 
-    let mut out = String::new();
+    let mut out = Vec::new();
 
     let int_house = (index & 0xF0) >> 4;
     let index = index & 0xF;
 
-    out.push('S');
-    out.push_str(&code_tuple(int_house));
-    out.push_str(&code_tuple(index));
-    //                       $k$k $kk$ $k k$$k $k$k
-    // out.push_str("$k$k$k$k$k$k");
+    out.push(b'S');
+    out.extend_from_slice(&code_tuple(int_house));
+    out.extend_from_slice(&code_tuple(index));
     if turn_on {
-        out.push_str(&code_tuple(0xe));
+        out.extend_from_slice(&code_tuple(0xe));
     } else {
-        out.push_str(&code_tuple(0x6));
+        out.extend_from_slice(&code_tuple(0x6));
     }
-    out.push_str("$+");
-    out
+    out.push(b'$');
+    out.push(b'+');
+    unsafe { String::from_utf8_unchecked(out) }
 }
 
 pub fn dump_tests() {

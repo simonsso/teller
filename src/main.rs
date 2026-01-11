@@ -35,7 +35,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let task_t_writer = task::spawn(async move {
         let mut i: u8 = 255;
- 
+
         loop {
             {
                 i = i.wrapping_add(1);
