@@ -35,10 +35,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let task_t_writer = task::spawn(async move {
         let mut i: u8 = 255;
-        // let _ = writer.write_all(b"V");
-
+ 
         loop {
-            //     for j in 0..=3{
             {
                 i = i.wrapping_add(1);
                 {
@@ -49,33 +47,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = writer.write_all(nexa::arc(i, true).as_bytes());
                 }
                 tokio::time::sleep(Duration::from_millis(240)).await;
-                // let encoded: Vec<u8> = vec![
-                //     0x54, // 'T'
-                //     0x53, // 'S' (t0)
-                //     0x24, // '$' (t1)
-                //     0x6B, // 'k' (t2)
-                //     0x2B, // '+' (t3)
-                //     0x36, // length = 54
-
-                //     0x19, // [S $ k $]
-                //     0x99, // [k $ k $]
-                //     0x99,
-                //     0x99,
-                //     0x99,
-                //     0x99,
-                //     0x99,
-                //     0x99,
-                //     0x99, // nine total 0x99 bytes
-
-                //     0xA5, // [k k $ $]
-                //     0xA5,
-                //     0xA5, // three total 0xA5 bytes
-
-                //     0xB0, // remaining [k +] padded
-                //     0x2B, // '+'
-                // ];
-
-                //             let _ = writer.write_all(&encoded);
             }
         }
     });
