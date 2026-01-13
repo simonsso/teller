@@ -44,20 +44,6 @@ pub fn dump_tests() {
     panic!();
 }
 
-#[test]
-fn test_a1_on() {
-    // let refval = b"S$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$kk$$kk$$kk$$+";
-    // let a = &arc(0x00, true);
-
-    // assert_eq!(refval.len(), a.len());
-    // assert_eq!(refval, a);
-
-    // let a = & arc(0x00, false);
-
-    // let refval = b"S$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$k$kk$$kk$$k$k$+";
-    // assert_eq!(refval.len(), a.len());
-    // assert_eq!(refval, a);
-}
 
 #[test]
 #[rustfmt::skip]
