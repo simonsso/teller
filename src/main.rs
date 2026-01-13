@@ -42,9 +42,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 {
                     let i = i & 0x33;
 
-                    let _ = writer.write_all(nexa::arc(i, false).as_bytes());
+                    let _ = writer.write_all(&nexa::arc(i, false));
                     tokio::time::sleep(Duration::from_millis(1260)).await;
-                    let _ = writer.write_all(nexa::arc(i, true).as_bytes());
+                    let _ = writer.write_all(&nexa::arc(i, true));
                 }
                 tokio::time::sleep(Duration::from_millis(240)).await;
             }
