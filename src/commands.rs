@@ -7,4 +7,6 @@ pub struct Config {
     pub verbose: bool,
     #[clap(long)]
     pub dump: bool,
+    #[clap(long)]
+    pub wardial: bool,
 }
