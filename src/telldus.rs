@@ -1,14 +1,7 @@
+use crate::nexa::{NexaCode, NexaSwitch};
 use serde::Deserialize;
 use serde_keyvalue_prim as serde_keyvalue;
 
-pub fn parse_line(line: &str) -> Option<Telldus> {
-    // Lines start with +W
-    if let Some(stripped) = line.strip_prefix("+W") {
-        parse_me(stripped)
-    } else {
-        None
-    }
-}
 #[derive(Debug, PartialEq, Deserialize)]
 enum Model {
     #[serde(rename = "codeswitch")]
@@ -32,9 +25,9 @@ struct TelldusCommand {
     protocol: Protocol,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Telldus {
-    Nexa(u16),
+    Nexa(NexaCode, NexaSwitch),
     Oregon(OregonReading),
     None,
 }
@@ -46,18 +39,25 @@ impl From<TelldusCommand> for Telldus {
                 data,
                 model: _model,
                 protocol: Protocol::ArcTech,
-            } => Telldus::Nexa(data as u16),
+            } => {
+                let code = ((data as u8 & 0x0F) << 4) | ((data as u8 & 0xF0) >> 4);
+                match data & 0xF00 {
+                    0xe00 => Telldus::Nexa(NexaCode::new(code), NexaSwitch::TurnOn),
+                    0x600 => Telldus::Nexa(NexaCode::new(code), NexaSwitch::TurnOff),
+                    _ => Telldus::None,
+                }
+            }
             TelldusCommand {
                 data,
                 model: Model::Oregon1a2d,
                 protocol: Protocol::Oregon,
-            } => Telldus::Oregon(decode_oregon(data)),
+            } => decode_oregon(data).map_or(Telldus::None, Telldus::Oregon),
             _ => Telldus::None,
         }
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct OregonReading {
     pub sensor_id: u8,
     pub channel: u8,
@@ -66,7 +66,7 @@ pub struct OregonReading {
     pub humidity: u8,
 }
 
-fn decode_oregon(data_hex: u64) -> OregonReading {
+fn decode_oregon(data_hex: u64) -> Option<OregonReading> {
     // calculate the sum of nibbles for byte 0-5
     let checksum = ((data_hex & 0xF0F0_F0F0_F0F0_0000) >> 4) + (data_hex & 0x0F0F_0F0F_0F0F_0000);
     let checksum = ((checksum & 0x1F00_1F00_1F00_0000) >> 8) + (checksum & 0x001F_001F_001F_0000);
@@ -77,8 +77,12 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     let b: [u8; 8] = data_hex.to_be_bytes();
 
     // TODO: consider Result return type
-    assert!(b[0] == 0x40); // Oregon sensor data prefix
-    assert_eq!(checksum, b[6]);
+    if b[0] != 0x40 {
+        return None;
+    }; // Oregon sensor data prefix
+    if checksum != b[6] {
+        return None;
+    };
 
     // Humidity nibbles // SIC! why is this split over two bytes?
     let hum_upper = b[5] & 0xF;
@@ -104,22 +108,22 @@ fn decode_oregon(data_hex: u64) -> OregonReading {
     let channel = (b[3] >> 4) & 0x03;
     let battery_low = (b[3] & 0x04) != 0;
 
-    OregonReading {
+    Some(OregonReading {
         sensor_id,
         channel,
         battery_low,
         temperature_c,
         humidity,
-    }
+    })
 }
 
 pub fn parse_me(data: &str) -> Option<Telldus> {
     let work: Result<TelldusCommand, serde_keyvalue::ParseError> =
         serde_keyvalue::from_key_values(data);
-    println!("Decoding {work:?}");
-    if let Ok(w) = &work {
-        println!("Parsed as {:x}", w.data);
-    }
+    // println!("Decoding {work:?}");
+    // if let Ok(w) = &work {
+    //     println!("Parsed as {:x}", w.data);
+    // }
     work.ok().map(|x| x.into())
 }
 
@@ -370,7 +374,10 @@ fn test_nexa_line() {
     let data = "protocol=arctech,model=codeswitch,data=0xE10,";
 
     let x = parse_me(data);
-    assert_eq!(x, Some(Telldus::Nexa(0xE10)));
+    assert_eq!(
+        x,
+        Some(Telldus::Nexa(NexaCode::new(0x01), NexaSwitch::TurnOn))
+    );
 }
 
 #[test]

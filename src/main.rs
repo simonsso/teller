@@ -1,28 +1,78 @@
+mod commands;
+mod mqtt;
+mod nexa;
 mod telldus;
+mod telldus_phy;
 
-use std::fs::File;
-use std::io::{self, BufRead};
-use std::path::Path;
-use std::io::Read;
+use clap::Parser;
+use std::sync::Arc;
 use std::time::Duration;
-use std::io::BufReader;
-use serialport::SerialPort;
+use tokio::{sync::mpsc, task};
 
-fn main() -> Result<(), Box<dyn std::error::Error>>{
-    // File hosts must exist in current path before this produces output
-    let mut port = serialport::new("/dev/tellstickDuo", 9600).timeout(Duration::from_secs_f32(3600.0))
-    .open()
-    .expect("Failed to open port");
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = commands::Config::parse();
+    let (tx, rx) = mpsc::channel::<telldus::Telldus>(100);
 
-    let mut reader = BufReader::new(port);
-
-    loop {
-        let mut buffer = Vec::new();
-        reader.read_until(b'\n', &mut buffer)?;
-        let len = buffer.len();
-        if len >= 4 { 
-            let line = String::from_utf8_lossy(&buffer[2..len-2]);
-            println!("{line:?} {:?}", telldus::parse_me(&line));
-        }
+    if config.dump {
+        nexa::dump_tests();
     }
+
+    let (reader, writer) =
+        telldus_phy::open("/dev/tellstickDuo", 9600, Duration::from_secs_f32(3600.0))?;
+
+    if let Some(code) = config.nexaoff {
+        telldus_phy::write_nexa(&writer, code, nexa::NexaSwitch::TurnOff).await?;
+        return Ok(());
+    }
+    if let Some(code) = config.nexaon {
+        telldus_phy::write_nexa(&writer, code, nexa::NexaSwitch::TurnOn).await?;
+        return Ok(());
+    }
+
+    let task_t_reader = task::spawn(async move {
+        if let Err(error) = telldus_phy::read_telldus(reader, tx).await {
+            eprintln!("Serial read failed: {error}");
+        }
+    });
+
+    let mqtt_writer = Arc::clone(&writer);
+    let task_mqtt_reader = task::spawn(async move {
+        if let Err(error) = mqtt::run(
+            rx,
+            mqtt_writer,
+            mqtt::Config::new().with_verbose(config.verbose),
+        )
+        .await
+        {
+            eprintln!("MQTT task failed: {error}");
+        }
+    });
+
+    let task_t_writer = task::spawn(async move {
+        if config.wardial {
+            let mut index: u8 = 255;
+            loop {
+                index = index.wrapping_add(1);
+                for switch in [nexa::NexaSwitch::TurnOff, nexa::NexaSwitch::TurnOn] {
+                    if let Err(error) =
+                        telldus_phy::write_nexa(&writer, nexa::NexaCode::from(index), switch).await
+                    {
+                        eprintln!("Failed to transmit Nexa command: {error}");
+                        return;
+                    }
+                    let delay = match switch {
+                        nexa::NexaSwitch::TurnOff => 1260,
+                        nexa::NexaSwitch::TurnOn => 240,
+                    };
+                    tokio::time::sleep(Duration::from_millis(delay)).await;
+                }
+            }
+        }
+    });
+
+    task_t_reader.await?;
+    task_t_writer.await?;
+    task_mqtt_reader.await?;
+    Ok(())
 }
