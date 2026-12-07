@@ -8,9 +8,8 @@ pub enum NexaSwitch {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NexaCode {
-    Code(u8),
-}
+pub struct NexaCode(u8);
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NexaCodeParseError {
@@ -21,21 +20,19 @@ pub enum NexaCodeParseError {
 
 impl NexaCode {
     pub fn to_u8(self) -> u8 {
-        match self {
-            NexaCode::Code(code) => code,
-        }
+        self.0
     }
 }
 
 impl From<u8> for NexaCode {
     fn from(code: u8) -> Self {
-        NexaCode::Code(code)
+        NexaCode(code)
     }
 }
 
 impl From<NexaCode> for u8 {
     fn from(code: NexaCode) -> Self {
-        code.to_u8()
+        code.0
     }
 }
 
@@ -62,7 +59,7 @@ impl FromStr for NexaCode {
         }
 
         let code = ((house - b'A') << 4) | (unit - 1);
-        Ok(NexaCode::Code(code))
+        Ok(NexaCode(code))
     }
 }
 

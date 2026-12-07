@@ -15,7 +15,7 @@ use tokio_sync::mpsc;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = commands::Config::parse();
 
-    let (tx, mut rx) = mpsc::channel::<usize>(100);
+    let (tx, _rx) = mpsc::channel::<usize>(100);
 
     if config.dump {
         nexa::dump_tests();
@@ -51,7 +51,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Hello Error: {e:?}")
     });
     let task_mqtt_writer = task::spawn(async move {
-        mqtt_write_task();
+        mqtt_write_task()
     });
 
     let task_t_writer = task::spawn(async move {
@@ -81,14 +81,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     task_t_reader.await?;
     task_t_writer.await?;
     task_mqtt_reader.await?;
-    task_mqtt_writer.await?;
+    let _ =task_mqtt_writer.await?;
     Ok(())
 }
 use mqtt_endpoint_tokio::mqtt_ep;
-use mqtt_endpoint_tokio::mqtt_ep::Mode;
-use mqtt_endpoint_tokio::mqtt_ep::packet::v5_0::Connect;
 use mqtt_endpoint_tokio::mqtt_ep::role;
-use mqtt_endpoint_tokio::mqtt_ep::transport::TcpTransport;
 
 async fn mqtt_hello() -> Result<(), Box<dyn std::error::Error>> {
     // Create endpoint
@@ -141,7 +138,7 @@ async fn mqtt_write_task() {}
 
 async fn from_telldus(
     mut reader: BufReader<Box<dyn SerialPort>>,
-    tx: mpsc::Sender<usize>,
+    _tx: mpsc::Sender<usize>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     loop {
         let mut buffer = Vec::new();
