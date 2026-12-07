@@ -10,7 +10,7 @@ use tokio_serial::SerialStream;
 mod commands;
 
 mod nexa;
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{Mutex, mpsc};
 
 type SerialWriter = Arc<Mutex<WriteHalf<SerialStream>>>;
 
@@ -61,27 +61,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 {
                     i = i.wrapping_add(1);
                     {
-                    if let Err(error) = write_nexa(
-                        &writer,
-                            nexa::NexaCode::from(i),
-                            nexa::NexaSwitch::TurnOff,
-                    )
-                    .await
-                    {
-                        eprintln!("Failed to transmit Nexa command: {error}");
-                        return;
-                    }
+                        if let Err(error) =
+                            write_nexa(&writer, nexa::NexaCode::from(i), nexa::NexaSwitch::TurnOff)
+                                .await
+                        {
+                            eprintln!("Failed to transmit Nexa command: {error}");
+                            return;
+                        }
                         tokio::time::sleep(Duration::from_millis(1260)).await;
-                    if let Err(error) = write_nexa(
-                        &writer,
-                            nexa::NexaCode::from(i),
-                            nexa::NexaSwitch::TurnOn,
-                    )
-                    .await
-                    {
-                        eprintln!("Failed to transmit Nexa command: {error}");
-                        return;
-                    }
+                        if let Err(error) =
+                            write_nexa(&writer, nexa::NexaCode::from(i), nexa::NexaSwitch::TurnOn)
+                                .await
+                        {
+                            eprintln!("Failed to transmit Nexa command: {error}");
+                            return;
+                        }
                     }
                     tokio::time::sleep(Duration::from_millis(240)).await;
                 }
@@ -148,29 +142,29 @@ async fn mqtt_hello(
 
     println!("Connected to MQTT broker and subscribed to topics.");
     // Keep this future alive when the Telldus branch wins; endpoint.recv queues a request immediately.
-    // let mut mqtt_recv = Box::pin(endpoint.recv());
+    let mut mqtt_recv = Box::pin(endpoint.recv());
     loop {
-        // tokio::select! {
-        println!("Waiting for Telldus messages...");
-        while let Some(message) = rx.recv().await {
-            println!("Received message from Telldus: {:?}", message);
-            for (topic, payload) in telldus_mqtt_messages(&message) {
-                let publish = mqtt_ep::packet::v5_0::Publish::builder()
-                    .topic_name(topic)?
-                    .payload(payload.as_bytes())
-                    .build()?;
-                endpoint.send(publish).await?;
+        tokio::select! {
+            Some(message) = rx.recv() => {
+                println!("Received message from Telldus: {:?}", message);
+                for (topic, payload) in telldus_mqtt_messages(&message) {
+                    let publish = mqtt_ep::packet::v5_0::Publish::builder()
+                        .topic_name(topic)?
+                        .payload(payload.as_bytes())
+                        .build()?;
+                    endpoint.send(publish).await?;
+                }
+            },
+            packet = &mut mqtt_recv => {
+                let packet = packet?;
+                mqtt_recv.as_mut().set(endpoint.recv());
+                if let mqtt_ep::packet::GenericPacket::V5_0Publish(publish) = packet {
+                    if let Some((code, switch)) = nexa_command_from_topic(publish.topic_name()) {
+                        write_nexa(&writer, code, switch).await?;
+                    }
+                }
             }
-            //     }
-            //     packet = &mut mqtt_recv => {
-            //         let packet = packet?;
-            //         mqtt_recv.as_mut().set(endpoint.recv());
-            //         if let mqtt_ep::packet::GenericPacket::V5_0Publish(publish) = packet {
-            //             if let Some((code, switch)) = nexa_command_from_topic(publish.topic_name()) {
-            //                 write_nexa(&writer, code, switch).await?;
-            //             }
-            //         }
-            //     }
+
         }
     }
 }
@@ -222,7 +216,11 @@ async fn write_nexa(
     code: nexa::NexaCode,
     switch: nexa::NexaSwitch,
 ) -> std::io::Result<()> {
-    writer.lock().await.write_all(&nexa::arc(code, switch)).await
+    writer
+        .lock()
+        .await
+        .write_all(&nexa::arc(code, switch))
+        .await
 }
 
 async fn from_telldus(
