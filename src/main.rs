@@ -27,6 +27,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .expect("Failed to open port");
 
     let mut writer = port.try_clone()?;
+
+    // One shot.
+    if let Some(index) = config.nexaoff {
+        let _ = writer.write_all(&nexa::arc(index, nexa::NexaSwitch::TurnOff));
+        return Ok(());
+    }
+    if let Some(index) = config.nexaon {
+        let _ = writer.write_all(&nexa::arc(index, nexa::NexaSwitch::TurnOn));
+        return Ok(());
+    }
     let reader: BufReader<Box<dyn SerialPort>> = BufReader::new(port);
 
     let task_t_reader = task::spawn(async move {

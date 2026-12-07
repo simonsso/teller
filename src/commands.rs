@@ -9,4 +9,8 @@ pub struct Config {
     pub dump: bool,
     #[clap(long)]
     pub wardial: bool,
+    #[clap(long)]
+    pub nexaon: Option<u8>,
+    #[clap(long)]
+    pub nexaoff: Option<u8>,
 }
