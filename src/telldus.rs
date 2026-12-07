@@ -1,3 +1,4 @@
+use crate::nexa::{NexaCode, NexaSwitch};
 use serde::Deserialize;
 use serde_keyvalue_prim as serde_keyvalue;
 
@@ -26,7 +27,7 @@ struct TelldusCommand {
 
 #[derive(Debug, PartialEq)]
 pub enum Telldus {
-    Nexa(u16),
+    Nexa(NexaCode, NexaSwitch),
     Oregon(OregonReading),
     None,
 }
@@ -38,18 +39,19 @@ impl From<TelldusCommand> for Telldus {
                 data,
                 model: _model,
                 protocol: Protocol::ArcTech,
-            } => Telldus::Nexa(data as u16),
+            } => {
+                let code = ((data as u8 & 0x0F) << 4) | ((data as u8 & 0xF0) >> 4);
+                match data & 0xF00 {
+                    0xe00 => Telldus::Nexa(NexaCode::new(code), NexaSwitch::TurnOn),
+                    0x600 => Telldus::Nexa(NexaCode::new(code), NexaSwitch::TurnOff),
+                    _ => Telldus::None,
+                }
+            }
             TelldusCommand {
                 data,
                 model: Model::Oregon1a2d,
                 protocol: Protocol::Oregon,
-            } => {
-                if let Some(inner) = decode_oregon(data) {
-                    Telldus::Oregon(inner)
-                } else {
-                    Telldus::None
-                }
-            }
+            } => decode_oregon(data).map_or(Telldus::None, Telldus::Oregon),
             _ => Telldus::None,
         }
     }
@@ -372,7 +374,10 @@ fn test_nexa_line() {
     let data = "protocol=arctech,model=codeswitch,data=0xE10,";
 
     let x = parse_me(data);
-    assert_eq!(x, Some(Telldus::Nexa(0xE10)));
+    assert_eq!(
+        x,
+        Some(Telldus::Nexa(NexaCode::new(0x01), NexaSwitch::TurnOn))
+    );
 }
 
 #[test]

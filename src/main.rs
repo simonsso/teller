@@ -50,9 +50,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let e = mqtt_hello().await;
         println!("Hello Error: {e:?}")
     });
-    let task_mqtt_writer = task::spawn(async move {
-        mqtt_write_task()
-    });
+    let task_mqtt_writer = task::spawn(async move { mqtt_write_task() });
 
     let task_t_writer = task::spawn(async move {
         let mut i: u8 = 255;
@@ -81,7 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     task_t_reader.await?;
     task_t_writer.await?;
     task_mqtt_reader.await?;
-    let _ =task_mqtt_writer.await?;
+    let _ = task_mqtt_writer.await?;
     Ok(())
 }
 use mqtt_endpoint_tokio::mqtt_ep;

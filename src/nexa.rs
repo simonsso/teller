@@ -1,15 +1,20 @@
 use std::fmt;
 use std::str::FromStr;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NexaSwitch {
     TurnOn,
     TurnOff,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct NexaCode(u8);
 
+impl NexaCode {
+    pub fn new(code: u8) -> Self {
+        NexaCode(code)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NexaCodeParseError {
@@ -64,6 +69,14 @@ impl FromStr for NexaCode {
 }
 
 impl fmt::Display for NexaCode {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let code = self.to_u8();
+        let house = (b'A' + (code >> 4)) as char;
+        let unit = (code & 0x0F) + 1;
+        write!(formatter, "{house}{unit}")
+    }
+}
+impl fmt::Debug for NexaCode {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let code = self.to_u8();
         let house = (b'A' + (code >> 4)) as char;
