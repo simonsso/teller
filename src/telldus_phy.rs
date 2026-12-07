@@ -36,15 +36,27 @@ pub async fn read_telldus(
     mut reader: Reader,
     tx: mpsc::Sender<telldus::Telldus>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let mut dedup_msg = None;
+    let mut dedup_time = std::time::Instant::now();
     loop {
         let mut buffer = Vec::new();
         reader.read_until(b'\n', &mut buffer).await?;
         let len = buffer.len();
         if len >= 4 {
             let line = String::from_utf8_lossy(&buffer[2..len - 2]);
-            if let Some(message) = telldus::parse_me(&line) {
-                tx.send(message).await?;
+
+            let message = telldus::parse_me(&line);
+            if Duration::from_secs(1) < dedup_time.elapsed() {
+                dedup_msg = None;
             }
+
+            if (message != dedup_msg)
+                && let Some(message) = message
+            {
+                tx.send(message).await?;
+                dedup_time = std::time::Instant::now();
+            };
+            dedup_msg = message;
         }
     }
 }

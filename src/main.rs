@@ -5,8 +5,8 @@ mod telldus;
 mod telldus_phy;
 
 use clap::Parser;
-use std::time::Duration;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::{sync::mpsc, task};
 
 #[tokio::main]

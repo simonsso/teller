@@ -25,7 +25,7 @@ struct TelldusCommand {
     protocol: Protocol,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Telldus {
     Nexa(NexaCode, NexaSwitch),
     Oregon(OregonReading),
@@ -57,7 +57,7 @@ impl From<TelldusCommand> for Telldus {
     }
 }
 
-#[derive(Debug, PartialEq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct OregonReading {
     pub sensor_id: u8,
     pub channel: u8,
