@@ -1,3 +1,4 @@
+use crate::nexa::NexaCode;
 use clap::Parser;
 #[derive(Parser, Debug)]
 #[clap(author, version, about)]
@@ -10,7 +11,7 @@ pub struct Config {
     #[clap(long)]
     pub wardial: bool,
     #[clap(long)]
-    pub nexaon: Option<u8>,
+    pub nexaon: Option<NexaCode>,
     #[clap(long)]
-    pub nexaoff: Option<u8>,
+    pub nexaoff: Option<NexaCode>,
 }
