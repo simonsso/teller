@@ -4,6 +4,8 @@ version = "0.2.2"
 edition = "2024"
 authors = ["Fredrik Simonsson simson@simonsson.international"]
 description = "Telldus tellstickDuo tool"
+license = "GPL-2.0-only"
+repository = "https://github.com/simonsso/teller"
 
 [dependencies]
 serde-keyvalue-prim = "0.1"
@@ -12,6 +14,17 @@ tokio = { version = "1.49.0", features = ["full","rt", "net"] }
 tokio-serial = "5.4.5"
 clap = { version = "4.5.54", features = ["derive","cargo","env"] }
 mqtt-endpoint-tokio = "0.6.5"
+
+[package.metadata.deb]
+license-file = ["LICENSE", "0"]
+depends = "$auto"
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/teller", "usr/bin/teller", "755"],
+    ["resources/10-tellstick.rules", "lib/udev/rules.d/10-tellstick.rules", "644"],
+    ["README.md", "usr/share/doc/teller/README.md", "644"],
+]
 
 [profile.release]
 strip = "symbols"
