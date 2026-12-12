@@ -12,6 +12,13 @@ use tokio::{sync::mpsc, task};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = commands::Config::parse();
+    let mut mqtt_config = mqtt::Config::new()
+        .with_verbose(config.verbose)
+        .with_broker(config.mqtt_broker);
+    if let Some(credentials) = config.mqtt_credentials {
+        mqtt_config = mqtt_config.with_credentials(credentials);
+    }
+
     let (tx, rx) = mpsc::channel::<telldus::Telldus>(100);
 
     if config.dump {
@@ -38,13 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mqtt_writer = Arc::clone(&writer);
     let task_mqtt_reader = task::spawn(async move {
-        if let Err(error) = mqtt::run(
-            rx,
-            mqtt_writer,
-            mqtt::Config::new().with_verbose(config.verbose),
-        )
-        .await
-        {
+        if let Err(error) = mqtt::run(rx, mqtt_writer, mqtt_config).await {
             eprintln!("MQTT task failed: {error}");
         }
     });

@@ -1,17 +1,65 @@
 use crate::{nexa, telldus::Telldus, telldus_phy};
 use mqtt_endpoint_tokio::mqtt_ep;
 use mqtt_endpoint_tokio::mqtt_ep::role;
+use std::str::FromStr;
 use tokio::sync::mpsc;
-#[derive(Debug, Clone, Default)]
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct MqttCredentials {
+    username: String,
+    password: String,
+}
+
+impl FromStr for MqttCredentials {
+    type Err = &'static str;
+
+    fn from_str(credentials: &str) -> Result<Self, Self::Err> {
+        let Some((username, password)) = credentials.split_once(':') else {
+            return Err("MQTTCREDENTIALS must use the user:password format");
+        };
+        if username.is_empty() {
+            return Err("MQTTCREDENTIALS username must not be empty");
+        }
+        Ok(Self {
+            username: username.to_owned(),
+            password: password.to_owned(),
+        })
+    }
+}
+
+impl std::fmt::Debug for MqttCredentials {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MqttCredentials")
+            .field("username", &self.username)
+            .field("password", &"[REDACTED]")
+            .finish()
+    }
+}
+
+#[derive(Default)]
 pub struct Config {
     verbose: bool,
+    broker: String,
+    credentials: Option<MqttCredentials>,
 }
 impl Config {
     pub fn new() -> Self {
-        Default::default()
+        Self {
+            broker: "127.0.0.1:1883".to_owned(),
+            ..Default::default()
+        }
     }
     pub fn with_verbose(mut self, verbose: bool) -> Self {
         self.verbose = verbose;
+        self
+    }
+    pub fn with_broker(mut self, broker: String) -> Self {
+        self.broker = broker;
+        self
+    }
+    pub fn with_credentials(mut self, credentials: MqttCredentials) -> Self {
+        self.credentials = Some(credentials);
         self
     }
 }
@@ -24,18 +72,25 @@ pub async fn run(
     let endpoint: mqtt_ep::GenericEndpoint<role::Client, u16> =
         mqtt_ep::endpoint::Endpoint::new(mqtt_ep::Version::V5_0);
 
-    let tcp_stream =
-        mqtt_ep::transport::connect_helper::connect_tcp("127.0.0.1:1883", None).await?;
+    let tcp_stream = mqtt_ep::transport::connect_helper::connect_tcp(&config.broker, None).await?;
     let transport = mqtt_ep::transport::TcpTransport::from_stream(tcp_stream);
     endpoint
         .attach(transport, mqtt_ep::endpoint::Mode::Client)
         .await?;
 
-    let connect = mqtt_ep::packet::v5_0::Connect::builder()
+    let connect_builder = mqtt_ep::packet::v5_0::Connect::builder()
         .client_id("teller")?
         .keep_alive(60)
-        .clean_start(true)
-        .build()?;
+        .clean_start(true);
+    let connect = if let Some(credentials) = &config.credentials {
+        connect_builder
+            .user_name(&credentials.username)?
+            .password(credentials.password.as_bytes().to_vec())?
+    } else {
+        connect_builder
+    }
+    .build()?;
+
     endpoint.send(connect).await?;
 
     match endpoint.recv().await? {
@@ -169,5 +224,26 @@ mod tests {
         );
         assert_eq!(nexa_command_from_topic("nexa/A17/TurnOn"), None);
         assert_eq!(nexa_command_from_topic("nexa/A1/On"), None);
+    }
+
+    #[test]
+    fn parses_mqtt_credentials_with_colons_in_password() {
+        assert_eq!(
+            "user:pass:word".parse::<MqttCredentials>(),
+            Ok(MqttCredentials {
+                username: "user".to_owned(),
+                password: "pass:word".to_owned()
+            })
+        );
+        assert_eq!(
+            format!("{:?}", "user:secret".parse::<MqttCredentials>().unwrap()),
+            "MqttCredentials { username: \"user\", password: \"[REDACTED]\" }"
+        );
+    }
+
+    #[test]
+    fn rejects_mqtt_credentials_without_username_or_separator() {
+        assert!("password".parse::<MqttCredentials>().is_err());
+        assert!(":password".parse::<MqttCredentials>().is_err());
     }
 }

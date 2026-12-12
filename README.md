@@ -9,3 +9,10 @@ This project aims to support hardware I have on my site, Nexa swiches and Oregon
 ```
 copy resources/10-telldus.rules to /etc/udev/rules.d/
 cargo install --path . --root $HOME
+```
+
+## MQTT configuration
+
+The MQTT broker defaults to `127.0.0.1:1883`. Override it with `--mqtt-broker`
+or the `MQTTBROKER` environment variable. Set `--mqtt-credentials` or
+`MQTTCREDENTIALS` to `user:password` when the broker requires authentication.

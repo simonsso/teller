@@ -1,6 +1,6 @@
 [package]
 name = "teller"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 authors = ["Fredrik Simonsson simson@simonsson.international"]
 description = "Telldus tellstickDuo tool"
@@ -15,3 +15,4 @@ mqtt-endpoint-tokio = "0.6.5"
 
 [profile.release]
 strip = "symbols"
+panic = "abort"
