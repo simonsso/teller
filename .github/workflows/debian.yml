@@ -31,15 +31,6 @@ jobs:
         with:
           targets: ${{ matrix.rust_target }}
 
-      - name: Enable target Debian architecture
-        if: matrix.deb_arch != 'amd64'
-        run: sudo dpkg --add-architecture ${{ matrix.deb_arch }}
-
-      - name: Install packaging dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libudev-dev:${{ matrix.deb_arch }}
-
       - name: Install cargo-deb
         run: cargo install cargo-deb --locked
 

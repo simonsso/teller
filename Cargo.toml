@@ -17,7 +17,7 @@ mqtt-endpoint-tokio = "0.6.5"
 
 [package.metadata.deb]
 license-file = ["LICENSE", "0"]
-depends = "$auto"
+depends = "libc6 (>= 2.34)"
 section = "utils"
 priority = "optional"
 assets = [
