@@ -23,7 +23,7 @@ jobs:
           - deb_arch: arm64
             rust_target: aarch64-unknown-linux-gnu
           - deb_arch: armhf
-            rust_target: armv7-unknown-linux-gnueabihf
+            rust_target: arm-unknown-linux-gnueabihf
     steps:
       - name: Check out source
         uses: actions/checkout@v7
