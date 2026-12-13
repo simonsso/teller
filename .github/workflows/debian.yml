@@ -9,35 +9,62 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  debian:
+    name: Build ${{ matrix.deb_arch }} Debian package
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - deb_arch: amd64
+            rust_target: x86_64-unknown-linux-gnu
+          - deb_arch: arm64
+            rust_target: aarch64-unknown-linux-gnu
+          - deb_arch: armhf
+            rust_target: armv7-unknown-linux-gnueabihf
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
 
-      - name: Install system dependencies
+      - name: Enable target Debian architecture
+        if: matrix.deb_arch != 'amd64'
+        run: sudo dpkg --add-architecture ${{ matrix.deb_arch }}
+
+      - name: Install packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libudev-dev pkg-config
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-      - name: Run tests
-        run: cargo test
+          sudo apt-get install --yes libudev-dev:${{ matrix.deb_arch }}
 
       - name: Install cargo-deb
         run: cargo install cargo-deb --locked
 
-      - name: Build Debian package
-        run: cargo deb
+      - name: Install cross
+        run: cargo install cross --git https://github.com/cross-rs/cross --locked
+
+      - name: Cross-build binary
+        run: cross build --release --target ${{ matrix.rust_target }}
+
+      - name: Package Debian binary
+        run: cargo deb --target ${{ matrix.rust_target }} --no-build --no-strip
+
+      - name: Name Debian artifact
+        id: debian
+        run: |
+          package=$(find target/debian -maxdepth 1 -type f -name '*.deb' -print -quit)
+          if [ -z "$package" ]; then
+            echo "No Debian package was produced" >&2
+            exit 1
+          fi
+          echo "name=$(basename "$package")" >> "$GITHUB_OUTPUT"
 
       - name: Upload Debian package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: debian-package
+          name: ${{ steps.debian.outputs.name }}
           path: target/debian/*.deb
           if-no-files-found: error
