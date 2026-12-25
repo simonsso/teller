@@ -178,8 +178,8 @@ fn nexa_command_from_topic(
     };
     let code = code.parse().ok()?;
     let switch = match payload {
-        b"On" => nexa::NexaSwitch::TurnOn,
-        b"Off" => nexa::NexaSwitch::TurnOff,
+        b"On" | b"ON" | b"on" => nexa::NexaSwitch::TurnOn,
+        b"Off" | b"OFF" | b"off" => nexa::NexaSwitch::TurnOff,
         _ => return None,
     };
     Some((code, switch))
