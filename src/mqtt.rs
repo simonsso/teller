@@ -101,10 +101,7 @@ pub async fn run(
 
     let packet_id = endpoint.acquire_packet_id().await?;
     let sub_opts = mqtt_ep::packet::SubOpts::new().set_qos(mqtt_ep::packet::Qos::AtMostOnce);
-    let subscriptions = [
-        mqtt_ep::packet::SubEntry::new("nexa/+/TurnOn", sub_opts)?,
-        mqtt_ep::packet::SubEntry::new("nexa/+/TurnOff", sub_opts)?,
-    ];
+    let subscriptions = [mqtt_ep::packet::SubEntry::new("nexa/+", sub_opts)?];
     let subscribe = mqtt_ep::packet::v5_0::Subscribe::builder()
         .packet_id(packet_id)
         .entries(subscriptions)
@@ -134,7 +131,9 @@ pub async fn run(
                 let packet = packet?;
                 mqtt_recv.as_mut().set(endpoint.recv());
                 if let mqtt_ep::packet::GenericPacket::V5_0Publish(publish) = packet {
-                    if let Some((code, switch)) = nexa_command_from_topic(publish.topic_name()) {
+                    if let Some((code, switch)) =
+                        nexa_command_from_topic(publish.topic_name(), publish.payload().as_slice())
+                    {
                         telldus_phy::write_nexa(&writer, code, switch).await?;
                     }
                 }
@@ -169,17 +168,18 @@ fn telldus_mqtt_messages(message: &Telldus) -> Vec<(String, String)> {
     }
 }
 
-fn nexa_command_from_topic(topic: &str) -> Option<(nexa::NexaCode, nexa::NexaSwitch)> {
+fn nexa_command_from_topic(
+    topic: &str,
+    payload: &[u8],
+) -> Option<(nexa::NexaCode, nexa::NexaSwitch)> {
     let mut parts = topic.split('/');
-    let (Some("nexa"), Some(code), Some(action), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
+    let (Some("nexa"), Some(code), None) = (parts.next(), parts.next(), parts.next()) else {
         return None;
     };
     let code = code.parse().ok()?;
-    let switch = match action {
-        "TurnOn" => nexa::NexaSwitch::TurnOn,
-        "TurnOff" => nexa::NexaSwitch::TurnOff,
+    let switch = match payload {
+        b"On" => nexa::NexaSwitch::TurnOn,
+        b"Off" => nexa::NexaSwitch::TurnOff,
         _ => return None,
     };
     Some((code, switch))
@@ -219,11 +219,12 @@ mod tests {
     #[test]
     fn parses_only_valid_nexa_command_topics() {
         assert_eq!(
-            nexa_command_from_topic("nexa/A1/TurnOff"),
+            nexa_command_from_topic("nexa/A1", b"Off"),
             Some(("A1".parse().unwrap(), nexa::NexaSwitch::TurnOff))
         );
-        assert_eq!(nexa_command_from_topic("nexa/A17/TurnOn"), None);
-        assert_eq!(nexa_command_from_topic("nexa/A1/On"), None);
+        assert_eq!(nexa_command_from_topic("nexa/A17", b"On"), None);
+        assert_eq!(nexa_command_from_topic("nexa/A1/On", b"On"), None);
+        assert_eq!(nexa_command_from_topic("nexa/A1", b"invalid"), None);
     }
 
     #[test]

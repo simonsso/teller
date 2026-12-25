@@ -1,6 +1,6 @@
 [package]
 name = "teller"
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 authors = ["Fredrik Simonsson simson@simonsson.international"]
 description = "Telldus tellstickDuo tool"
@@ -23,6 +23,9 @@ priority = "optional"
 assets = [
     ["target/release/teller", "usr/bin/teller", "755"],
     ["resources/10-tellstick.rules", "lib/udev/rules.d/10-tellstick.rules", "644"],
+    ["resources/teller.service", "lib/systemd/system/teller.service", "644"],
+    ["resources/teller.default", "etc/default/teller", "644"],
+    ["resources/teller.credentials", "etc/teller/credentials", "600"],
     ["README.md", "usr/share/doc/teller/README.md", "644"],
 ]
 

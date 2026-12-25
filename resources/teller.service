@@ -1,0 +1,16 @@
+[Unit]
+Description=Teller TellStick-to-MQTT service
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/teller
+EnvironmentFile=-/etc/teller/credentials
+ExecStart=/usr/bin/teller
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

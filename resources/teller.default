@@ -1,0 +1,3 @@
+# Teller default configuration
+# MQTT broker address (Teller defaults to 127.0.0.1:1883).
+# MQTTBROKER=127.0.0.1:1883
