@@ -45,9 +45,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mqtt_writer = Arc::clone(&writer);
     let task_mqtt_reader = task::spawn(async move {
-        if let Err(error) = mqtt::run(rx, mqtt_writer, mqtt_config).await {
-            eprintln!("MQTT task failed: {error}");
-        }
+        mqtt::run(rx, mqtt_writer, mqtt_config)
+            .await
+            .map_err(|error| std::io::Error::other(format!("MQTT task failed: {error}")))
     });
 
     let task_t_writer = task::spawn(async move {
@@ -72,8 +72,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    task_mqtt_reader.await??;
     task_t_reader.await?;
     task_t_writer.await?;
-    task_mqtt_reader.await?;
     Ok(())
 }
