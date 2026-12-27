@@ -8,8 +8,6 @@ pub struct Config {
     #[clap(short = 'v', long, value_parser)]
     pub verbose: bool,
     #[clap(long)]
-    pub dump: bool,
-    #[clap(long)]
     pub wardial: bool,
     #[clap(long)]
     pub nexaon: Option<NexaCode>,
@@ -19,4 +17,6 @@ pub struct Config {
     pub mqtt_broker: String,
     #[clap(long, env = "MQTTCREDENTIALS")]
     pub mqtt_credentials: Option<MqttCredentials>,
+    #[clap(long, env = "TELLER_NEXA_REPEAT", default_value = "3")]
+    pub nexa_repeat: u32,
 }

@@ -138,19 +138,6 @@ pub fn arc(code: NexaCode, switch: NexaSwitch) -> Box<[u8]> {
     out.into()
 }
 
-pub fn dump_tests() {
-    for i in 0..=255 {
-        let code = NexaCode::from(i);
-        let refval_on = arc(code, NexaSwitch::TurnOn);
-        let refval_off = arc(code, NexaSwitch::TurnOff);
-
-        println!("    assert_eq!(fun({i},NexaSwitch::TurnOn),b{refval_on:?});");
-        println!("    assert_eq!(fun({i},NexaSwitch::TurnOff),b{refval_off:?});");
-    }
-
-    panic!();
-}
-
 #[test]
 #[rustfmt::skip::attributes(max_width)]
 

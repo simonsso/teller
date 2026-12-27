@@ -41,26 +41,18 @@ impl std::fmt::Debug for MqttCredentials {
 pub struct Config {
     verbose: bool,
     broker: String,
+    nexa_repeat: u32,
     credentials: Option<MqttCredentials>,
 }
-impl Config {
-    pub fn new() -> Self {
-        Self {
-            broker: "127.0.0.1:1883".to_owned(),
-            ..Default::default()
+
+impl From<crate::commands::Config> for Config {
+    fn from(config: crate::commands::Config) -> Self {
+        Config {
+            verbose: config.verbose,
+            broker: config.mqtt_broker,
+            nexa_repeat: config.nexa_repeat,
+            credentials: config.mqtt_credentials,
         }
-    }
-    pub fn with_verbose(mut self, verbose: bool) -> Self {
-        self.verbose = verbose;
-        self
-    }
-    pub fn with_broker(mut self, broker: String) -> Self {
-        self.broker = broker;
-        self
-    }
-    pub fn with_credentials(mut self, credentials: MqttCredentials) -> Self {
-        self.credentials = Some(credentials);
-        self
     }
 }
 
@@ -134,7 +126,10 @@ pub async fn run(
                     if let Some((code, switch)) =
                         nexa_command_from_topic(publish.topic_name(), publish.payload().as_slice())
                     {
-                        telldus_phy::write_nexa(&writer, code, switch).await?;
+                        for _ in 0..config.nexa_repeat {
+                            telldus_phy::write_nexa(&writer, code, switch).await?;
+                            let _ = tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                        }
                     }
                 }
             }
